@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
 import { supabase } from 'lib/supabase'
+import { logUser } from 'lib/logUser'
 import { queryClient } from './queryClient'
 
 // status: 'loading' until the first session check resolves, then 'signedIn' /
@@ -26,6 +27,8 @@ const useAuthStore = create((set, get) => ({
       status: session ? 'signedIn' : 'signedOut',
     })
 
+    logUser('launch')
+
     supabase.auth.onAuthStateChange((event, nextSession) => {
       const prevUserId = get().user?.id
       const nextUserId = nextSession?.user?.id ?? null
@@ -39,6 +42,8 @@ const useAuthStore = create((set, get) => ({
       if (event === 'SIGNED_OUT' || (prevUserId && prevUserId !== nextUserId)) {
         queryClient.clear()
       }
+
+      logUser(event)
     })
   },
 
