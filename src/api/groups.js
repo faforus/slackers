@@ -13,8 +13,8 @@ const normalizeGroup = row => ({
   openTaskCount: row.tasks?.[0]?.count ?? 0,
 })
 
-// Every group the current user can see (RLS already scopes this to their
-// memberships), with member + open-task counts for the dashboard.
+// Every group the current user can see (RLS scopes this to their memberships),
+// with member + pending-task counts for the dashboard.
 export const useGroups = () =>
   useQuery({
     queryKey: queryKeys.groups,
@@ -25,7 +25,7 @@ export const useGroups = () =>
           .select(
             'id, name, created_by, created_at, group_members(count), tasks(count)',
           )
-          .eq('tasks.done', false)
+          .eq('tasks.status', 'pending')
           .order('created_at', { ascending: false }),
       )
 
@@ -64,24 +64,26 @@ export const useCreateGroup = () => {
         await supabase
           .from('groups')
           .insert({ name: name.trim() })
-          .select('id')
+          .select('id, name')
           .single(),
       )
 
-      const extra = [...new Set(emails.map(cleanEmail).filter(Boolean))]
+      // Add each email via the RPC; collect the ones with no account so the
+      // screen can tell the user. The group is still created regardless.
+      const wanted = [...new Set(emails.map(cleanEmail).filter(Boolean))]
+      const notAdded = []
 
-      if (extra.length) {
-        unwrap(
-          await supabase
-            .from('group_members')
-            .upsert(
-              extra.map(email => ({ group_id: group.id, email })),
-              { onConflict: 'group_id,email', ignoreDuplicates: true },
-            ),
-        )
+      for (const email of wanted) {
+        const { error } = await supabase.rpc('add_member_by_email', {
+          gid: group.id,
+          member_email: email,
+        })
+        if (error) {
+          notAdded.push(email)
+        }
       }
 
-      return group
+      return { ...group, notAdded }
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.groups }),
   })

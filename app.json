@@ -30,6 +30,7 @@
       "expo-image",
       "expo-font",
       "expo-status-bar",
+      "@react-native-community/datetimepicker",
       [
         "expo-navigation-bar",
         {

@@ -11,7 +11,7 @@ import TextField from 'components/TextField'
 import { useCurrentEmail } from 'api/auth'
 import { cleanEmail, isEmail } from 'api/helpers'
 import { useCreateGroup } from 'api/groups'
-import { showErrorToast } from 'lib/toast'
+import { showErrorToast, showToast } from 'lib/toast'
 import { t } from 'lib/i18n'
 
 export default function CreateGroup({ navigation }) {
@@ -56,7 +56,16 @@ export default function CreateGroup({ navigation }) {
     createGroup.mutate(
       { name: trimmed, emails },
       {
-        onSuccess: () => navigation.goBack(),
+        onSuccess: result => {
+          if (result.notAdded?.length) {
+            showToast(
+              t('createGroup.someNotAdded', {
+                emails: result.notAdded.join(', '),
+              }),
+            )
+          }
+          navigation.goBack()
+        },
         onError: error => showErrorToast(error, 'createGroup.failed'),
       },
     )

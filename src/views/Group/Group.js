@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FlatList, Pressable, RefreshControl, View } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
 import { StyleSheet, useUnistyles } from 'react-native-unistyles'
@@ -10,39 +10,70 @@ import Screen from 'components/Screen'
 import Text from 'components/Text'
 import TextField from 'components/TextField'
 import { hitSlops } from 'configs/theme'
+import { priorityKey } from 'configs/tasks'
 import { useGroup } from 'api/groups'
-import { useCreateTask, useTasks, useToggleTask } from 'api/tasks'
+import { useMembers } from 'api/members'
+import { useCompleteTask, useCreateTask, useTasks } from 'api/tasks'
+import { formatDeadline } from 'lib/formatDate'
+import { latinize } from 'lib/latinize'
 import { showErrorToast } from 'lib/toast'
 import { t } from 'lib/i18n'
 
-const TaskRow = ({ task, onToggle, onPress }) => {
+const TaskRow = ({ task, assigneeEmail, onComplete, onPress }) => {
   const { theme } = useUnistyles()
+  const isDone = task.status === 'completed'
+  const pKey = priorityKey(task.priority)
+
+  const meta = [
+    task.priority !== 2 && t(`task.priority.${pKey}`),
+    assigneeEmail,
+    formatDeadline(task.currentDeadline),
+  ].filter(Boolean)
 
   return (
     <Pressable
       onPress={onPress}
       style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
-      <Pressable onPress={onToggle} hitSlop={hitSlops[1]}>
+      <Pressable
+        onPress={isDone ? undefined : onComplete}
+        hitSlop={hitSlops[1]}
+        disabled={isDone}
+      >
         <Ionicons
-          name={task.done ? 'checkmark-circle' : 'ellipse-outline'}
+          name={isDone ? 'checkmark-circle' : 'ellipse-outline'}
           size={24}
-          color={task.done ? theme.$colors.success : theme.$colors.textMuted}
+          color={isDone ? theme.$colors.success : theme.$colors.textMuted}
         />
       </Pressable>
 
       <View style={styles.rowBody}>
         <Text
           numberOfLines={2}
-          style={task.done && styles.doneText}
-          color={task.done ? theme.$colors.textMuted : undefined}
+          style={isDone && styles.doneText}
+          color={isDone ? theme.$colors.textMuted : undefined}
         >
-          {task.title}
+          {task.name}
         </Text>
-        {!!task.assignedTo && (
-          <Text variant='caption' muted numberOfLines={1}>
-            {t('group.assignedTo', { email: task.assignedTo })}
-          </Text>
+
+        {(meta.length > 0 || task.status === 'undermined') && (
+          <View style={styles.metaLine}>
+            {task.status === 'undermined' && (
+              <Text variant='caption' color={theme.$colors.danger}>
+                {t('group.sentBack')}
+              </Text>
+            )}
+            {meta.length > 0 && (
+              <Text
+                variant='caption'
+                muted
+                numberOfLines={1}
+                color={pKey === 'high' ? theme.$colors.danger : undefined}
+              >
+                {meta.join('  ·  ')}
+              </Text>
+            )}
+          </View>
         )}
       </View>
 
@@ -60,24 +91,43 @@ export default function Group({ navigation, route }) {
   const { theme } = useUnistyles()
 
   const { data: group } = useGroup(groupId)
+  const { data: members = [] } = useMembers(groupId)
   const { data: tasks, isLoading, isRefetching, refetch } = useTasks(groupId)
   const createTask = useCreateTask()
-  const toggleTask = useToggleTask()
+  const completeTask = useCompleteTask()
 
   const [title, setTitle] = useState('')
+  const [search, setSearch] = useState('')
+
+  const emailById = useMemo(
+    () => new Map(members.map(m => [m.userId, m.email])),
+    [members],
+  )
+
+  const visible = useMemo(() => {
+    const list = tasks ?? []
+    const q = latinize(search)
+    return q ? list.filter(task => task.latinizedName.includes(q)) : list
+  }, [tasks, search])
 
   const addTask = () => {
     const trimmed = title.trim()
     if (!trimmed) return
 
     createTask.mutate(
-      { groupId, title: trimmed },
+      { groupId, name: trimmed },
       {
         onSuccess: () => setTitle(''),
         onError: error => showErrorToast(error, 'group.addTaskFailed'),
       },
     )
   }
+
+  const complete = task =>
+    completeTask.mutate(
+      { groupId, id: task.id },
+      { onError: error => showErrorToast(error, 'group.completeFailed') },
+    )
 
   return (
     <Screen edges={['top']} padded={false}>
@@ -103,30 +153,42 @@ export default function Group({ navigation, route }) {
         }
       />
 
-      <View style={styles.addBar}>
-        <TextField
-          containerStyle={styles.addInput}
-          value={title}
-          onChangeText={setTitle}
-          placeholder={t('group.newTaskPlaceholder')}
-          returnKeyType='done'
-          onSubmitEditing={addTask}
-          maxLength={200}
-        />
-        <Pressable
-          onPress={addTask}
-          hitSlop={hitSlops[0.75]}
-          style={styles.addBtn}
-        >
-          <Ionicons name='add-circle' size={38} color={theme.$colors.brand} />
-        </Pressable>
+      <View style={styles.controls}>
+        <View style={styles.addBar}>
+          <TextField
+            containerStyle={styles.grow}
+            value={title}
+            onChangeText={setTitle}
+            placeholder={t('group.newTaskPlaceholder')}
+            returnKeyType='done'
+            onSubmitEditing={addTask}
+            maxLength={200}
+          />
+          <Pressable
+            onPress={addTask}
+            hitSlop={hitSlops[0.75]}
+            style={styles.addBtn}
+          >
+            <Ionicons name='add-circle' size={38} color={theme.$colors.brand} />
+          </Pressable>
+        </View>
+
+        {(tasks?.length ?? 0) > 4 && (
+          <TextField
+            value={search}
+            onChangeText={setSearch}
+            placeholder={t('group.search')}
+            autoCapitalize='none'
+            autoCorrect={false}
+          />
+        )}
       </View>
 
       {isLoading ? (
         <Loading />
       ) : (
         <FlatList
-          data={tasks ?? []}
+          data={visible}
           keyExtractor={item => item.id}
           style={styles.listFlex}
           contentContainerStyle={styles.list}
@@ -138,13 +200,10 @@ export default function Group({ navigation, route }) {
           renderItem={({ item }) => (
             <TaskRow
               task={item}
-              onToggle={() =>
-                toggleTask.mutate({
-                  groupId,
-                  id: item.id,
-                  done: !item.done,
-                })
+              assigneeEmail={
+                item.assignedTo ? emailById.get(item.assignedTo) : null
               }
+              onComplete={() => complete(item)}
               onPress={() =>
                 navigation.navigate('TaskDetail', { groupId, task: item })
               }
@@ -153,8 +212,10 @@ export default function Group({ navigation, route }) {
           ListEmptyComponent={
             <EmptyState
               icon='checkbox-outline'
-              title={t('group.emptyTitle')}
-              message={t('group.emptyMessage')}
+              title={
+                search ? t('group.noMatches') : t('group.emptyTitle')
+              }
+              message={search ? undefined : t('group.emptyMessage')}
             />
           }
         />
@@ -164,15 +225,18 @@ export default function Group({ navigation, route }) {
 }
 
 const styles = StyleSheet.create(theme => ({
+  controls: {
+    padding: theme.$space * 0.75,
+    gap: theme.$space * 0.5,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: theme.$colors.border,
+  },
   addBar: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 8,
-    padding: theme.$space * 0.75,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: theme.$colors.border,
   },
-  addInput: {
+  grow: {
     flex: 1,
   },
   addBtn: {
@@ -199,7 +263,12 @@ const styles = StyleSheet.create(theme => ({
   },
   rowBody: {
     flex: 1,
-    gap: 2,
+    gap: 3,
+  },
+  metaLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   doneText: {
     textDecorationLine: 'line-through',

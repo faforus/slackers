@@ -12,6 +12,7 @@ import * as api from 'api'
 import { queryClient } from 'api/queryClient'
 import { initAuth } from 'api/auth'
 import { i18nReady } from 'lib/i18n'
+import 'lib/notifications' // installs the foreground notification handler
 import Screens from './views/Screens'
 
 SplashScreen.preventAutoHideAsync()

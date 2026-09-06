@@ -9,7 +9,7 @@ import Loading from 'components/Loading'
 import Screen from 'components/Screen'
 import Text from 'components/Text'
 import TextField from 'components/TextField'
-import { useCurrentEmail, useCurrentUser } from 'api/auth'
+import { useCurrentUser } from 'api/auth'
 import { cleanEmail, isEmail } from 'api/helpers'
 import { useDeleteGroup, useGroup, useRenameGroup } from 'api/groups'
 import { useAddMember, useMembers, useRemoveMember } from 'api/members'
@@ -21,7 +21,6 @@ export default function GroupMembers({ navigation, route }) {
   const { groupId, name } = route.params
   const { theme } = useUnistyles()
 
-  const ownEmail = useCurrentEmail()
   const userId = useCurrentUser()?.id
 
   const { data: group } = useGroup(groupId)
@@ -68,7 +67,7 @@ export default function GroupMembers({ navigation, route }) {
         style: 'destructive',
         onPress: () =>
           removeMember.mutate(
-            { groupId, id: member.id },
+            { groupId, userId: member.userId },
             { onError: error => showErrorToast(error, 'members.removeFailed') },
           ),
       },
@@ -106,17 +105,17 @@ export default function GroupMembers({ navigation, route }) {
     ])
 
   const renderMember = ({ item }) => {
-    const isSelf = item.email === ownEmail
+    const isSelf = item.userId === userId
 
     return (
       <View style={styles.memberRow}>
         <View style={styles.avatar}>
           <Text weight='700' color={theme.$colors.white}>
-            {item.email.slice(0, 1).toUpperCase()}
+            {(item.email || '?').slice(0, 1).toUpperCase()}
           </Text>
         </View>
         <Text style={styles.memberEmail} numberOfLines={1}>
-          {item.email}
+          {item.email || item.userId}
           {isSelf ? ` · ${t('members.you')}` : ''}
         </Text>
         {!isSelf && (
@@ -145,7 +144,7 @@ export default function GroupMembers({ navigation, route }) {
       ) : (
         <FlatList
           data={members ?? []}
-          keyExtractor={item => item.id}
+          keyExtractor={item => item.userId}
           renderItem={renderMember}
           style={styles.listFlex}
           contentContainerStyle={styles.list}
