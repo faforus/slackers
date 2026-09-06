@@ -1,0 +1,81 @@
+{
+  "expo": {
+    "name": "Slackers",
+    "slug": "slackers",
+    "version": "1.0.0",
+    "scheme": "slackers",
+    "orientation": "portrait",
+    "icon": "./src/assets/theme/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "buildNumber": "1",
+      "bundleIdentifier": "com.qmk.slackers",
+      "supportsTablet": true,
+      "requireFullScreen": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "versionCode": 1,
+      "package": "com.qmk.slackers",
+      "adaptiveIcon": {
+        "foregroundImage": "./src/assets/theme/adaptive-icon-foreground.png",
+        "backgroundImage": "./src/assets/theme/adaptive-icon-background.png",
+        "backgroundColor": "#BA2D2D"
+      }
+    },
+    "plugins": [
+      "expo-dev-client",
+      "expo-image",
+      "expo-font",
+      [
+        "expo-navigation-bar",
+        {
+          "enforceContrast": false,
+          "visibility": "visible"
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./src/assets/theme/notification-icon-android.png",
+          "color": "#1A171A",
+          "defaultChannel": "default",
+          "enableBackgroundRemoteNotifications": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Slackers to access your camera."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Slackers to access your photos.",
+          "cameraPermission": "Allow Slackers to access your camera."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./src/assets/theme/splash.png",
+          "backgroundColor": "#BA2D2D",
+          "dark": {
+            "image": "./src/assets/theme/splash.png",
+            "backgroundColor": "#BA2D2D"
+          },
+          "resizeMode": "contain",
+          "imageWidth": 250
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": ""
+      }
+    }
+  }
+}

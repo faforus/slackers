@@ -1,0 +1,32 @@
+{
+  "cli": {
+    "version": ">= 18.3.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "node": "20.19.4",
+      "pnpm": "10.23.0",
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "node": "20.19.4",
+      "pnpm": "10.23.0",
+      "distribution": "internal"
+    },
+    "production": {
+      "node": "20.19.4",
+      "pnpm": "10.23.0",
+      "autoIncrement": false,
+      "developmentClient": false,
+      "distribution": "store",
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}
