@@ -1,15 +1,18 @@
 # Slackers
 
-Expo **dev client** app. Config and conventions mirror the `exent` project.
+Small tasks-in-groups app for a circle of friends. Expo **dev client** app;
+config and conventions mirror the `exent` project (but on a newer SDK).
+
+Auth + data are handled by **Supabase** (see `supabase/README.md`).
 
 ## Stack
 
-- Expo SDK 55 / React Native 0.83 / React 19 (New Architecture)
+- Expo SDK 57 / React Native 0.86 / React 19 (New Architecture)
 - Plain JS (no TypeScript), no semicolons, single quotes, `printWidth: 80`
 - Absolute imports from `src/` (`import x from 'lib/foo'`) via `jsconfig.json` `baseUrl`
 - Navigation: `@react-navigation/native` + native-stack + bottom-tabs
-- Data: `@tanstack/react-query` with AsyncStorage persistence, `axios`
-  (camelCase responses / decamelized requests)
+- Backend: `@supabase/supabase-js` (auth + Postgres + RLS)
+- Data: `@tanstack/react-query` with AsyncStorage persistence
 - State: `zustand`, `immer`
 - Styling: `react-native-unistyles` v3 (themes in `src/configs/theme/theme.js`)
 - Forms: `react-hook-form`
@@ -38,7 +41,8 @@ pnpm start                # Metro, for subsequent runs
 - `.npmrc` sets `node-linker=hoisted` so a fresh `pnpm install` links native
   modules correctly.
 - `babel.config.js` includes `react-native-unistyles/plugin` (the official v3
-  setup); exent omits it.
+  setup); exent omits it. The Reanimated/Worklets plugin is auto-added by
+  `babel-preset-expo` (SDK 57), so it is not listed manually.
 - No Sentry / Firebase / react-native-maps / dynamic app icon — add if needed.
 - Replace `com.slackers.app`, the EAS `projectId`, and app icons/splash assets
   before shipping.

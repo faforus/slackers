@@ -29,11 +29,11 @@
       "expo-dev-client",
       "expo-image",
       "expo-font",
+      "expo-status-bar",
       [
         "expo-navigation-bar",
         {
-          "enforceContrast": false,
-          "visibility": "visible"
+          "enforceContrast": false
         }
       ],
       [
