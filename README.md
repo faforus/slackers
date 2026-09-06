@@ -10,10 +10,10 @@ Auth + data are handled by **Supabase** (see `supabase/README.md`).
 - Expo SDK 57 / React Native 0.86 / React 19 (New Architecture)
 - Plain JS (no TypeScript), no semicolons, single quotes, `printWidth: 80`
 - Absolute imports from `src/` (`import x from 'lib/foo'`) via `jsconfig.json` `baseUrl`
-- Navigation: `@react-navigation/native` + native-stack + bottom-tabs
+- Navigation: `@react-navigation/native` + native-stack
 - Backend: `@supabase/supabase-js` (auth + Postgres + RLS)
 - Data: `@tanstack/react-query` with AsyncStorage persistence
-- State: `zustand`, `immer`
+- State: `zustand`
 - Styling: `react-native-unistyles` v3 (themes in `src/configs/theme/theme.js`)
 - Forms: `react-hook-form`
 - i18n: `i18next` (`en`, `pl`) in `src/locales`
@@ -31,10 +31,25 @@ Auth + data are handled by **Supabase** (see `supabase/README.md`).
 
 ```bash
 pnpm install
-pnpm expo prebuild        # generates native ios/ and android/ projects
-pnpm android              # or: pnpm ios  — builds & installs the dev client
-pnpm start                # Metro, for subsequent runs
+cp .env.example .env.local        # then fill in the Supabase URL + anon key
+pnpm expo prebuild               # generates native ios/ and android/ projects
+pnpm android                     # or: pnpm ios — builds & installs the dev client
+pnpm start                       # Metro, for subsequent runs (add -c to clear cache)
 ```
+
+Set up the backend first — see [`supabase/README.md`](./supabase/README.md):
+create the project, run `supabase/schema.sql`, disable sign-ups, and add the
+friends as users by hand.
+
+## App structure
+
+- `src/lib/supabase.js` — the client (AsyncStorage session, auto-refresh)
+- `src/api/auth.js` — `zustand` store: `status` / `user`, `signIn` / `signOut`
+- `src/api/{groups,members,tasks}.js` — react-query hooks over the client
+- `src/views/Screens.js` — auth gate: `Login` when signed out, otherwise
+  `Dashboard → Group → GroupMembers` + `CreateGroup` / `TaskDetail` modals
+- `src/components/` — small shared kit (`Screen`, `AppBar`, `Button`,
+  `TextField`, `FormField`, `Text`, `EmptyState`, `Loading`)
 
 ## Notes / deviations from exent
 

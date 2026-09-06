@@ -44,7 +44,15 @@ export const showToast = show
 
 export const showWarningToast = (message, options) => show(message, options)
 
-export const showRequestErrorToast = (error, fallbackKey = 'toast.loadFailed') =>
-  show(error?.response?.data?.detail || t(fallbackKey))
+export const showErrorToast = (error, fallbackKey = 'toast.loadFailed') =>
+  show(
+    error?.message ||
+      error?.error_description ||
+      error?.response?.data?.detail ||
+      t(fallbackKey),
+  )
+
+// Back-compat alias.
+export const showRequestErrorToast = showErrorToast
 
 export default show

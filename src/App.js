@@ -10,6 +10,7 @@ import * as SplashScreen from 'expo-splash-screen'
 
 import * as api from 'api'
 import { queryClient } from 'api/queryClient'
+import { initAuth } from 'api/auth'
 import { i18nReady } from 'lib/i18n'
 import Screens from './views/Screens'
 
@@ -21,7 +22,11 @@ export default function App() {
   useEffect(() => {
     const init = async () => {
       try {
-        await Promise.all([i18nReady, api.rehydrate()])
+        await i18nReady
+        // rehydrate the query cache first, then let auth decide whether to keep
+        // or clear it (clears when nobody / a different user is signed in).
+        await api.rehydrate()
+        await initAuth()
       } catch (error) {
         console.warn(error)
       } finally {

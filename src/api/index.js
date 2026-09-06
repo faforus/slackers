@@ -9,7 +9,6 @@ import { QUERY_CACHE_TIME } from 'configs/const'
 import { queryClient } from './queryClient'
 
 export { queryClient }
-export { api } from 'lib/axios'
 
 const storagePersister = createAsyncStoragePersister({
   storage: AsyncStorage,
