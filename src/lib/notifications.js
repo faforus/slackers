@@ -18,10 +18,19 @@ Notifications.setNotificationHandler({
 
 let inFlight = null
 
-const getProjectId = () =>
-  Constants?.expoConfig?.extra?.eas?.projectId ??
-  Constants?.easConfig?.projectId ??
-  null
+const log = (...args) => {
+  if (__DEV__) {
+    console.log('[push]', ...args)
+  }
+}
+
+const getProjectId = () => {
+  const id =
+    Constants?.expoConfig?.extra?.eas?.projectId ||
+    Constants?.easConfig?.projectId ||
+    null
+  return id || null
+}
 
 // Ask permission, get the Expo push token, and store it in `push_tokens`.
 // Idempotent and safe to call on every launch; resolves to the token or null.
@@ -32,24 +41,18 @@ export const registerPushToken = async () => {
 
   inFlight = (async () => {
     if (!Device.isDevice) {
+      log('skipped — not a physical device (emulators can’t get a token)')
       return null
     }
 
-    const projectId = getProjectId()
-    if (!projectId) {
-      console.warn(
-        'No EAS projectId in app config — skipping push registration. ' +
-          'Run `eas init` or set extra.eas.projectId in app.json.',
-      )
-      return null
-    }
-
+    // Ask first, so the OS prompt shows regardless of the rest.
     const current = await Notifications.getPermissionsAsync()
     let granted = current.granted
     if (!granted && current.canAskAgain) {
       granted = (await Notifications.requestPermissionsAsync()).granted
     }
     if (!granted) {
+      log('permission not granted')
       return null
     }
 
@@ -60,20 +63,36 @@ export const registerPushToken = async () => {
       })
     }
 
-    const { data: token } = await Notifications.getExpoPushTokenAsync({
-      projectId,
-    })
-    if (!token) {
+    const projectId = getProjectId()
+    if (!projectId) {
+      log(
+        'no EAS projectId in app config — run `eas init`, then rebuild. ' +
+          'Permission is granted; only the token step is blocked.',
+      )
       return null
     }
+
+    let token
+    try {
+      token = (await Notifications.getExpoPushTokenAsync({ projectId })).data
+    } catch (error) {
+      log('getExpoPushTokenAsync failed:', error?.message || error)
+      return null
+    }
+    if (!token) {
+      log('no token returned')
+      return null
+    }
+    log('token:', token)
 
     const { data: userData } = await supabase.auth.getUser()
     const userId = userData?.user?.id
     if (!userId) {
+      log('no signed-in user — not saving token')
       return null
     }
 
-    await supabase.from('push_tokens').upsert(
+    const { error } = await supabase.from('push_tokens').upsert(
       {
         token,
         user_id: userId,
@@ -82,6 +101,11 @@ export const registerPushToken = async () => {
       },
       { onConflict: 'token' },
     )
+    if (error) {
+      log('failed to save token:', error.message)
+    } else {
+      log('saved token for user', userId)
+    }
 
     return token
   })().finally(() => {
@@ -94,8 +118,10 @@ export const registerPushToken = async () => {
 // Mount once inside the signed-in tree.
 export const usePushRegistration = () => {
   useEffect(() => {
-    registerPushToken().catch(error =>
-      console.warn('Push registration failed', error),
-    )
+    registerPushToken().catch(error => log('registration failed', error))
   }, [])
+}
+
+if (__DEV__ && typeof globalThis !== 'undefined') {
+  globalThis.registerPushToken = registerPushToken
 }
